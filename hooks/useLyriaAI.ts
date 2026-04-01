@@ -2,7 +2,7 @@ import { useState, useEffect, useCallback, useRef } from 'react';
 import { LiveMusicGenerationConfig, LyriaPrompt, LyriaPlaybackState, LyriaSessionSettings, SystemLogEntry, PlayerId } from '../types';
 import { INITIAL_LYRIA_PROMPTS, INITIAL_LYRIA_CONFIG, LYRIA_PROMPT_COLORS, MAX_LYRIA_PROMPTS } from '../constants';
 import { decodeBase64, decodeLyriaAudioData, throttle } from '../utils/lyriaUtils';
-import { Scale as GenAiScale } from "@google/generative-ai";
+import { GenAiScale } from '../types';
 
 interface UseLyriaAIProps {
   addLogEntry: (message: string, type?: SystemLogEntry['type'], source?: PlayerId | 'LYRIA_SYSTEM' | 'SCS_SYSTEM' | 'COMMAND_CONSOLE', phaseOverride?: any) => void;

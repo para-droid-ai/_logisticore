@@ -149,10 +149,6 @@ const App: React.FC = () => {
   const [showLyriaControlsInSettings, setShowLyriaControlsInSettings] = useState(false);
   const [isLyriaSaveLoadModalOpen, setIsLyriaSaveLoadModalOpen] = useState(false);
 
-  const { lyriaPrompts, setLyriaPrompts, lyriaConfig, setLyriaConfig, lyriaPlaybackState, lyriaStatusMessage, handleLyriaPlayPause, handleAddLyriaPrompt, handleRemoveLyriaPrompt, handleLyriaPromptTextChange, handleLyriaPromptWeightChange, handleLyriaConfigChange, handleLyriaResetContext, handleSaveLyriaSettings, handleLoadLyriaSettings } = useLyriaAI({ addLogEntry });
-
-  
-
   useEffect(() => {
     gameStateRef.current = gameState;
     if (prevPhaseRef.current !== 'GAME_OVER' && gameState?.currentPhase === 'GAME_OVER' && !isEndGameReportModalOpen) {
@@ -189,6 +185,8 @@ const App: React.FC = () => {
         setHasNewSystemLogEntry(true);
     }
   }, [setGameState, activeSidebarTab]);
+
+  const { lyriaPrompts, setLyriaPrompts, lyriaConfig, setLyriaConfig, lyriaPlaybackState, lyriaStatusMessage, handleLyriaPlayPause, handleAddLyriaPrompt, handleRemoveLyriaPrompt, handleLyriaPromptTextChange, handleLyriaPromptWeightChange, handleLyriaConfigChange, handleLyriaResetContext, handleSaveLyriaSettings, handleLoadLyriaSettings } = useLyriaAI({ addLogEntry });
 
   const addNodeActivityEntry = useCallback((node: NodeData, message: string, type: NodeActivityEntry['type'], factionId?: PlayerId) => {
     setGameState(prev => {
@@ -536,7 +534,7 @@ const App: React.FC = () => {
   }, [addLogEntry, activeSidebarTab, gameSettings]);
   
 
-  
+  return (
     <div className="app-container font-space-mono flex flex-col h-screen bg-gray-900 text-gray-100">
       <header className="flex items-center justify-between p-4 bg-gray-800 shadow-md">
         <h1 className="text-2xl font-bold text-red-500">Attrition Doctrine</h1>
@@ -642,9 +640,10 @@ const App: React.FC = () => {
               onChange={(e) => setGameSettings(prev => ({ ...prev, selectedGenAIModel: e.target.value }))}
             >
               <option value="gemini-2.5-flash">gemini-2.5-flash (default)</option>
-              <option value="gemini-2.5-flash-lite">gemini-2.5-flash-lite</option>
               <option value="gemini-2.5-pro">gemini-2.5-pro</option>
-              <option value="gemini-2.0-flash">gemini-2.0-flash</option>
+              <option value="gemini-3.0-flash">gemini-3.0-flash</option>
+              <option value="gemini-3.1-pro">gemini-3.1-pro</option>
+              <option value="gemini-3.1-flash">gemini-3.1-flash</option>
               <option value="gemma-3n-e2b-it">gemma-3n-e2b-it</option>
               <option value="gemma-3n-e4b-it">gemma-3n-e4b-it</option>
               <option value="gemma-3-4b-it">gemma-3-4b-it</option>
