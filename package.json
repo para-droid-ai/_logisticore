@@ -9,9 +9,10 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@google/genai": "^1.5.1",
+    "@google/generative-ai": "^0.24.1",
     "react": "^19.1.0",
     "react-dom": "^19.1.0",
-    "@google/genai": "^1.5.1",
     "react-markdown": "^9.0.0",
     "remark-gfm": "^4.0.0"
   },
