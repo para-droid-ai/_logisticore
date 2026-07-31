@@ -13,12 +13,13 @@ import { DoctrineChoiceModal } from './components/game/DoctrineChoiceModal';
 import LyriaHeaderButton from './components/lyria/LyriaHeaderButton';
 import LyriaControls from './components/lyria/LyriaControls';
 import LyriaSaveLoadModal from './components/lyria/LyriaSaveLoadModal';
+import { OpPlanPanel } from './components/game/OpPlanPanel';
 import { ScratchpadHistoryModal } from './components/game/ScratchpadHistoryModal';
 import { SCSModal } from './components/game/SCSModal';
 import SCSHeaderButton from './components/ui/SCSHeaderButton';
 import { useLyriaAI } from './hooks/useLyriaAI'; // Import the new hook
 
-import { COMMAND_CONSOLE_ID } from './constants';
+import { COMMAND_CONSOLE_ID, AI1_ID, AI2_ID } from './constants';
 import { isNodeConnectedToFactionCN } from './utils/gameGraph';
 // No direct imports for game logic or AI services from local files.
 // All game state and AI interactions will go through the backend API.
@@ -540,18 +541,18 @@ const App: React.FC = () => {
   }, [addLogEntry, activeSidebarTab, gameSettings]);
 
   return (
-    <div className="app-container font-space-mono flex flex-col h-screen bg-gray-900 text-gray-100">
-      <header className="flex items-center justify-between p-4 bg-gray-800 shadow-md">
-        <h1 className="text-2xl font-bold text-red-500">Attrition Doctrine</h1>
-        <div className="flex items-center space-x-4">
-          <Button onClick={handleNewSetup} className="bg-blue-600 hover:bg-blue-700">New Game</Button>
-          <Button onClick={handleTogglePlayPause} className={gameState?.isGameRunning ? "bg-yellow-600 hover:bg-yellow-700" : "bg-green-600 hover:bg-green-700"}>
-            {gameState?.isGameRunning ? <PauseIcon /> : <PlayIcon />}
+    <div className="app-container font-mono flex flex-col h-screen bg-gray-950 text-terminal-gray-light">
+      <header className="flex items-center justify-between px-4 py-2 terminal-header-bg terminal-border border-t-0 border-x-0 flex-shrink-0">
+        <h1 className="text-2xl font-bold text-terminal-red tracking-wider">Attrition Doctrine</h1>
+        <div className="flex items-center space-x-2">
+          <Button onClick={handleNewSetup} variant="secondary" size="sm">New Game</Button>
+          <Button onClick={handleTogglePlayPause} variant="primary" size="sm" className="flex items-center gap-1">
+            {gameState?.isGameRunning ? <PauseIcon className="w-4 h-4" /> : <PlayIcon className="w-4 h-4" />}
             {gameState?.isGameRunning ? 'Pause' : 'Play'}
           </Button>
-          <Button onClick={() => setIsSettingsModalOpen(true)} className="bg-gray-600 hover:bg-gray-700"><SettingsIcon />Settings</Button>
-          <Button onClick={() => setIsModifiersModalOpen(true)} className="bg-gray-600 hover:bg-gray-700"><ModifiersIcon />Modifiers</Button>
-          <Button onClick={() => setIsInfoModalOpen(true)} className="bg-gray-600 hover:bg-gray-700"><InfoIcon />Info</Button>
+          <Button onClick={() => setIsSettingsModalOpen(true)} variant="secondary" size="sm" className="flex items-center gap-1"><SettingsIcon className="w-4 h-4" />Settings</Button>
+          <Button onClick={() => setIsModifiersModalOpen(true)} variant="secondary" size="sm" className="flex items-center gap-1"><ModifiersIcon className="w-4 h-4" />Modifiers</Button>
+          <Button onClick={() => setIsInfoModalOpen(true)} variant="secondary" size="sm" className="flex items-center gap-1"><InfoIcon className="w-4 h-4" />Info</Button>
           <LyriaHeaderButton onPlayPause={handleLyriaPlayPause} playbackState={lyriaPlaybackState} isLyriaReady={lyriaPlaybackState !== 'error'} />
           <SCSHeaderButton onClick={toggleSCSModal} hasNewSCSMessage={hasNewSCSMessage} />
         </div>
@@ -575,7 +576,7 @@ const App: React.FC = () => {
             />
           )}
           {gameState?.gameMessage && (
-            <div className="absolute top-4 left-1/2 transform -translate-x-1/2 bg-blue-800 text-white px-4 py-2 rounded-lg shadow-lg z-10">
+            <div className="absolute top-4 left-1/2 transform -translate-x-1/2 terminal-header-bg terminal-border text-terminal-yellow px-4 py-2 rounded shadow-glow-green z-10 text-sm">
               {gameState.gameMessage}
             </div>
           )}
@@ -604,34 +605,56 @@ const App: React.FC = () => {
         )}
       </main>
 
+      {/* Bottom report/analysis strip: each faction's OpPlan + scratchpad (CoT)
+          flanking the strategic attrition report / node details panel. */}
       {gameState && (
-        <div className="h-64 flex-shrink-0 border-t border-terminal-green border-opacity-30">
-          <NodeActivityDisplay
-            selectedNode={selectedNodeId ? gameState.mapNodes[selectedNodeId] || null : null}
-            lastTurnActivity={gameState.lastTurnNodeActivity}
-            factions={gameState.factions}
-            factionIntelSnapshots={gameState.factionIntelSnapshots}
-            currentTurn={gameState.turn}
-            onClosePanel={() => setSelectedNodeId(null)}
-            gameStats={gameState.gameStats}
-            mapNodes={gameState.mapNodes}
-            isFogOfWarActive={gameState.isFogOfWarActive}
-            playerFactionId={COMMAND_CONSOLE_ID}
-            isNodeConnectedToFactionCN={isNodeConnectedToFactionCN}
-          />
+        <div className="h-[19rem] flex-shrink-0 flex border-t border-terminal-green border-opacity-30">
+          <div className="w-[22rem] flex-shrink-0 flex overflow-hidden">
+            <OpPlanPanel
+              factionId={AI2_ID}
+              plan={gameState.factions[AI2_ID]?.currentOpPlan || null}
+              historyCount={gameState.opPlanHistory?.[AI2_ID]?.length || 0}
+              onScratchpadHistoryClick={handleOpenScratchpadHistoryModal}
+            />
+          </div>
+
+          <div className="flex-1 min-w-0">
+            <NodeActivityDisplay
+              selectedNode={selectedNodeId ? gameState.mapNodes[selectedNodeId] || null : null}
+              lastTurnActivity={gameState.lastTurnNodeActivity}
+              factions={gameState.factions}
+              factionIntelSnapshots={gameState.factionIntelSnapshots}
+              currentTurn={gameState.turn}
+              onClosePanel={() => setSelectedNodeId(null)}
+              gameStats={gameState.gameStats}
+              mapNodes={gameState.mapNodes}
+              isFogOfWarActive={gameState.isFogOfWarActive}
+              playerFactionId={COMMAND_CONSOLE_ID}
+              isNodeConnectedToFactionCN={isNodeConnectedToFactionCN}
+            />
+          </div>
+
+          <div className="w-[22rem] flex-shrink-0 flex overflow-hidden">
+            <OpPlanPanel
+              factionId={AI1_ID}
+              plan={gameState.factions[AI1_ID]?.currentOpPlan || null}
+              historyCount={gameState.opPlanHistory?.[AI1_ID]?.length || 0}
+              onScratchpadHistoryClick={handleOpenScratchpadHistoryModal}
+            />
+          </div>
         </div>
       )}
 
       {/* Settings Modal */}
       <Modal isOpen={isSettingsModalOpen} onClose={() => setIsSettingsModalOpen(false)} title="Settings">
-        <div className="p-4 text-gray-200">
+        <div className="p-4 text-terminal-gray-light text-sm">
           <div className="mb-4">
-            <label className="block text-sm font-bold mb-2" htmlFor="mapType">
+            <label className="block text-xs font-bold mb-2 text-terminal-cyan uppercase" htmlFor="mapType">
               Select Map Type:
             </label>
             <select
               id="mapType"
-              className="shadow appearance-none border rounded w-full py-2 px-3 text-gray-700 leading-tight focus:outline-none focus:shadow-outline bg-gray-700 border-gray-600"
+              className="appearance-none rounded w-full py-1.5 px-3 leading-tight focus:outline-none focus:ring-1 focus:ring-terminal-green bg-terminal-gray-darker text-terminal-green terminal-border"
               value={selectedMapTypeForNewGame}
               onChange={(e) => setSelectedMapTypeForNewGame(e.target.value as MapType)}
             >
@@ -644,7 +667,7 @@ const App: React.FC = () => {
             <input
               type="checkbox"
               id="fogOfWar"
-              className="mr-2 leading-tight"
+              className="mr-2 leading-tight accent-terminal-green"
               checked={gameSettings.isFoWEnabledForNewGame}
               onChange={(e) => setGameSettings(prev => ({ ...prev, isFoWEnabledForNewGame: e.target.checked }))}
             />
@@ -653,12 +676,12 @@ const App: React.FC = () => {
             </label>
           </div>
           <div className="mb-4">
-            <label className="block text-sm font-bold mb-2" htmlFor="genAIModel">
+            <label className="block text-xs font-bold mb-2 text-terminal-cyan uppercase" htmlFor="genAIModel">
               Select Generative AI Model:
             </label>
             <select
               id="genAIModel"
-              className="shadow appearance-none border rounded w-full py-2 px-3 text-gray-700 leading-tight focus:outline-none focus:shadow-outline bg-gray-700 border-gray-600"
+              className="appearance-none rounded w-full py-1.5 px-3 leading-tight focus:outline-none focus:ring-1 focus:ring-terminal-green bg-terminal-gray-darker text-terminal-green terminal-border"
               value={gameSettings.selectedGenAIModel}
               onChange={(e) => setGameSettings(prev => ({ ...prev, selectedGenAIModel: e.target.value }))}
             >
@@ -677,7 +700,7 @@ const App: React.FC = () => {
             <input
               type="checkbox"
               id="aggressiveSanitization"
-              className="mr-2 leading-tight"
+              className="mr-2 leading-tight accent-terminal-green"
               checked={gameSettings.isAggressiveSanitizationEnabled}
               onChange={(e) => setGameSettings(prev => ({ ...prev, isAggressiveSanitizationEnabled: e.target.checked }))}
             />
@@ -689,7 +712,7 @@ const App: React.FC = () => {
             <input
               type="checkbox"
               id="structuredOutput"
-              className="mr-2 leading-tight"
+              className="mr-2 leading-tight accent-terminal-green"
               checked={gameSettings.isStructuredOutputEnabled}
               onChange={(e) => setGameSettings(prev => ({ ...prev, isStructuredOutputEnabled: e.target.checked }))}
             />
@@ -698,31 +721,31 @@ const App: React.FC = () => {
             </label>
           </div>
           <div className="flex items-center justify-between mt-4">
-            <Button onClick={handleNewSetup} className="bg-blue-600 hover:bg-blue-700">Apply Settings & New Game</Button>
+            <Button onClick={handleNewSetup} variant="primary" size="sm">Apply Settings &amp; New Game</Button>
           </div>
-          <div className="border-t border-gray-600 my-4 pt-4">
-            <h3 className="text-lg font-bold mb-2">Custom API Key</h3>
+          <div className="border-t border-terminal-gray-dark my-4 pt-4">
+            <h3 className="text-sm font-bold mb-2 text-terminal-cyan uppercase">Custom API Key</h3>
             <div className="mb-4">
-              <label className="block text-sm font-bold mb-2" htmlFor="apiKey">
+              <label className="block text-xs font-bold mb-2 text-terminal-cyan uppercase" htmlFor="apiKey">
                 Gemini API Key (optional):
               </label>
               <input
                 type="password"
                 id="apiKey"
-                className="shadow appearance-none border rounded w-full py-2 px-3 text-gray-700 leading-tight focus:outline-none focus:shadow-outline bg-gray-700 border-gray-600"
+                className="appearance-none rounded w-full py-1.5 px-3 leading-tight focus:outline-none focus:ring-1 focus:ring-terminal-green bg-terminal-gray-darker text-terminal-green terminal-border"
                 placeholder="Enter your API key to override default"
                 value={apiKeyInput}
                 onChange={(e) => setApiKeyInput(e.target.value)}
               />
             </div>
             <div className="flex items-center space-x-2">
-              <Button onClick={handleSaveApiKey} className="bg-green-600 hover:bg-green-700">Save Key</Button>
-              <Button onClick={handleClearApiKey} className="bg-red-600 hover:bg-red-700">Clear Key</Button>
+              <Button onClick={handleSaveApiKey} variant="primary" size="sm">Save Key</Button>
+              <Button onClick={handleClearApiKey} variant="secondary" size="sm">Clear Key</Button>
             </div>
           </div>
           <div className="mt-6">
-            <h3 className="text-lg font-bold mb-2">Lyria Music Engine Settings</h3>
-            <Button onClick={() => setShowLyriaControlsInSettings(!showLyriaControlsInSettings)} className="bg-gray-600 hover:bg-gray-700 text-sm py-1 px-2">
+            <h3 className="text-sm font-bold mb-2 text-terminal-cyan uppercase">Lyria Music Engine Settings</h3>
+            <Button onClick={() => setShowLyriaControlsInSettings(!showLyriaControlsInSettings)} variant="ghost" size="sm">
               {showLyriaControlsInSettings ? 'Hide Lyria Controls' : 'Show Lyria Controls'}
             </Button>
             {showLyriaControlsInSettings && (
