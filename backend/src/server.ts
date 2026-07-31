@@ -1,7 +1,7 @@
 
 import express from 'express';
 import cors from 'cors';
-import { GoogleGenerativeAI } from "@google/generative-ai";
+import { GoogleGenAI } from "@google/genai";
 import gameRoutes from './routes/gameRoutes';
 import lyriaRoutes, { setLyriaAiInstance } from './routes/lyriaRoutes';
 
@@ -13,7 +13,7 @@ const GEMINI_API_KEY = process.env.GEMINI_API_KEY;
 if (!GEMINI_API_KEY) {
     console.warn("GEMINI_API_KEY not found. Lyria AI functionality may be limited.");
 }
-const lyriaAiInstance = GEMINI_API_KEY ? new GoogleGenAI(GEMINI_API_KEY) : null;
+const lyriaAiInstance = GEMINI_API_KEY ? new GoogleGenAI({ apiKey: GEMINI_API_KEY }) : null;
 if (lyriaAiInstance) {
     setLyriaAiInstance(lyriaAiInstance);
 }

@@ -174,7 +174,7 @@ export const DOCTRINE_LIBRARY: DoctrineDefinition[] = [
   },
   {
     id: 'war_no_mans_land',
-    name: 'No-Man's-Land',
+    name: 'No-Man\'s-Land',
     theme: 'TERRITORIAL_CONTROL',
     tier: 'MEDIUM',
     buffs: [{ type: 'ENEMY_UNIT_ATTRITION_ON_MOVE', value: 1, condition: 'ADJACENT_TO_OWN_TERRITORY' }],
@@ -414,3 +414,4 @@ export const DOCTRINE_LIBRARY: DoctrineDefinition[] = [
     buffs: [{ type: 'ENEMY_COMBAT_PENALTY_ADJACENT_RECON_ARRAY', value: -1 }],
     nerfs: [{ type: 'OWN_RECON_ARRAY_ENEMY_ATTACK_BONUS', value: 2 }],
   },
+];

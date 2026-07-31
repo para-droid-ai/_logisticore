@@ -1,6 +1,6 @@
 
 
-import { GoogleGenerativeAI, GenerateContentResponse } from "@google/genai";
+import { GoogleGenAI, GenerateContentResponse } from "@google/genai";
 import { GameState, OpPlan, AIAction, PlayerId, Faction, NodeData, AIActionName, FactionIntelSnapshot, AIActionArgs, StrategicThoughtProcessData, GamePhase, CommLogEntry, DoctrineDefinition } from '../types';
 import {
     NEUTRAL_ID, ATTRITION_COST_ARTILLERY_QR, ATTRITION_COST_ARTILLERY_MAT_CREATION, MAX_ARTILLERY_PER_NODE,
@@ -20,7 +20,7 @@ import {
     FORT_HP_PER_LEVEL, BATTLE_FORT_HP_DAMAGE_PER_ROUND, ARTILLERY_STRIKE_FORT_HP_DAMAGE_PER_GUN
 } from '../../../constants';
 import { isNodeVisibleForAI, isNodeConnectedToFactionCN } from "../game/utils"; 
-import { getMapData } from '../../data/mapData';
+import { getMapData } from '../../../data/mapData';
 
 const API_KEY = process.env.API_KEY;
 const DEFAULT_TEXT_MODEL = 'gemini-2.5-flash';
@@ -301,7 +301,7 @@ export const generateOpPlanFromGemini = async (
     console.error("API_KEY not set for Gemini API.");
     return null;
   }
-  const ai = new GoogleGenerativeAI(keyToUse);
+  const ai = new GoogleGenAI({ apiKey: keyToUse });
   const selectedModel = ALLOWED_TEXT_MODELS.includes(modelName) ? modelName : DEFAULT_TEXT_MODEL;
 
   const simplifiedGameState = getSimplifiedGameStateForAI(currentGameState, factionId);
@@ -484,7 +484,7 @@ export const generateOpPlanFromGemini = async (
       config: apiConfig
     });
 
-    let jsonToParse = response.text;
+    let jsonToParse = response.text ?? '';
     if (isAggressiveSanitizationEnabled) {
         jsonToParse = aggressiveSanitizeAIJsonResponse(jsonToParse);
     } else {
@@ -580,7 +580,7 @@ export const generateStrategicCommunique = async (
     console.error("API_KEY not set for Gemini API (Strategic Communique).");
     return null;
   }
-  const ai = new GoogleGenerativeAI(keyToUse);
+  const ai = new GoogleGenAI({ apiKey: keyToUse });
   const selectedModel = ALLOWED_TEXT_MODELS.includes(modelName) ? modelName : DEFAULT_TEXT_MODEL;
 
   const faction = currentGameState.factions[factionId];
@@ -614,7 +614,7 @@ export const generateStrategicCommunique = async (
       contents: prompt,
     });
     // Simple text response, no JSON parsing needed here
-    return response.text.trim();
+    return (response.text ?? '').trim();
   } catch (error) {
     console.error(`Error generating strategic communique for ${factionId}:`, error);
     return `${factionName} experiences a temporary communications system malfunction. Standard operational parameters remain in effect.`; // Fallback message
@@ -637,7 +637,7 @@ export const getAIActionFromGemini = async (
         console.error("API_KEY not set for Gemini API.");
         return null;
     }
-    const ai = new GoogleGenerativeAI(keyToUse);
+    const ai = new GoogleGenAI({ apiKey: keyToUse });
     const selectedModel = ALLOWED_TEXT_MODELS.includes(modelName) ? modelName : DEFAULT_TEXT_MODEL;
 
     const simplifiedGameState = getSimplifiedGameStateForAI(currentGameState, factionId);
@@ -668,6 +668,10 @@ export const getAIActionFromGemini = async (
         ECONOMIC_FOCUS: {},
         ACTIVATE_RECON_ARRAY: { nodeId: "OWNED_RECON_ARRAY_NODE_ID" },
         PERFORM_RECON_PULSE: { nodeId: "ACTIVATED_CONNECTED_RECON_ARRAY_NODE_ID" },
+        // Declared for completeness. Deliberately absent from `availableActions`
+        // above: the maneuver phase has no TRAIN_VETERANS handler yet, so the AI
+        // is not offered it.
+        TRAIN_VETERANS: { nodeId: "OWNED_FORTRESS_NODE_ID", quantity: 0 },
     };
 
     const effectiveIsStructuredOutputEnabled = isGemmaModel ? false : isStructuredOutputEnabled;
@@ -775,7 +779,7 @@ export const getAIActionFromGemini = async (
             config: apiConfig
         });
 
-        let jsonToParse = response.text;
+        let jsonToParse = response.text ?? '';
         if (isAggressiveSanitizationEnabled) {
             jsonToParse = aggressiveSanitizeAIJsonResponse(jsonToParse);
         } else {
@@ -826,7 +830,7 @@ export const getAIFortifyActionFromGemini = async (
         console.error("API_KEY not set for Gemini API for Fortify.");
         return null;
     }
-    const ai = new GoogleGenerativeAI(keyToUse);
+    const ai = new GoogleGenAI({ apiKey: keyToUse });
     const selectedModel = ALLOWED_TEXT_MODELS.includes(modelName) ? modelName : DEFAULT_TEXT_MODEL;
 
     const simplifiedGameState = getSimplifiedGameStateForAI(currentGameState, factionId);
@@ -916,7 +920,7 @@ export const getAIFortifyActionFromGemini = async (
             config: apiConfig
         });
         
-        let jsonToParse = response.text;
+        let jsonToParse = response.text ?? '';
         if (isAggressiveSanitizationEnabled) {
             jsonToParse = aggressiveSanitizeAIJsonResponse(jsonToParse);
         } else {
@@ -963,7 +967,7 @@ export const chooseDoctrineFromGemini = async (
         console.error("API_KEY not set for Gemini API for Doctrine selection.");
         return null;
     }
-    const ai = new GoogleGenerativeAI(keyToUse);
+    const ai = new GoogleGenAI({ apiKey: keyToUse });
     const selectedModel = ALLOWED_TEXT_MODELS.includes(modelName) ? modelName : DEFAULT_TEXT_MODEL;
 
     const simplifiedGameState = getSimplifiedGameStateForAI(currentGameState, factionId);
@@ -1034,7 +1038,7 @@ export const chooseDoctrineFromGemini = async (
             config: apiConfig
         });
         
-        let jsonToParse = response.text;
+        let jsonToParse = response.text ?? '';
         if (isAggressiveSanitizationEnabled) {
             jsonToParse = aggressiveSanitizeAIJsonResponse(jsonToParse);
         } else {

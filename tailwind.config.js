@@ -1,10 +1,12 @@
-
 /** @type {import('tailwindcss').Config} */
 export default {
   content: [
     "./index.html",
     "./*.{js,ts,jsx,tsx}",
     "./components/**/*.{js,ts,jsx,tsx}",
+    "./hooks/**/*.{js,ts,jsx,tsx}",
+    "./data/**/*.{js,ts,jsx,tsx}",
+    "./utils/**/*.{js,ts,jsx,tsx}",
   ],
   theme: {
     extend: {
@@ -19,19 +21,18 @@ export default {
           dark: '#333333',
           light: '#CCCCCC',
           darker: '#1A1A1A',
-          panel: '#222831' // A dark bluish gray for panels
+          panel: '#1E232B'
         },
       },
       fontFamily: {
-        mono: ['"Courier New"', 'monospace'], // A common monospace font
+        mono: ['"Courier New"', 'monospace'],
       },
       boxShadow: {
-        'glow-green': '0 0 5px #39FF14, 0 0 10px #39FF14',
-        'glow-cyan': '0 0 5px #00FFFF, 0 0 10px #00FFFF',
-        'glow-red': '0 0 5px #FF003F, 0 0 10px #FF003F',
+        'glow-green': '0 0 3px #39FF14, 0 0 6px #39FF14',
+        'glow-cyan': '0 0 3px #00FFFF, 0 0 6px #00FFFF',
+        'glow-red': '0 0 3px #FF003F, 0 0 6px #FF003F',
       }
     },
   },
   plugins: [],
 }
-    

@@ -7,6 +7,7 @@ interface MapViewport {
   scale: number;
   translateX: number;
   translateY: number;
+  isPanning?: boolean;
 }
 
 interface MapProps {
@@ -15,7 +16,7 @@ interface MapProps {
   onNodeClick: (nodeId: string) => void;
   mapViewport: MapViewport;
   setMapViewport: React.Dispatch<React.SetStateAction<MapViewport>>;
-  mapContainerRef: React.RefObject<HTMLDivElement>;
+  mapContainerRef: React.RefObject<HTMLDivElement | null>;
   onMouseDown: (event: React.MouseEvent) => void;
   onMouseMove: (event: React.MouseEvent) => void;
   onMouseUp: () => void;

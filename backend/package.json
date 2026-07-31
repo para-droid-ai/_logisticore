@@ -12,6 +12,7 @@
   "license": "ISC",
   "description": "",
   "dependencies": {
+    "@google/genai": "^1.52.0",
     "@google/generative-ai": "^0.24.1",
     "cors": "^2.8.5",
     "express": "^5.1.0"

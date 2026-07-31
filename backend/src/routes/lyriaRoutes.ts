@@ -36,17 +36,19 @@ export const setLyriaAiInstance = (instance: GoogleGenAI) => {
     lyriaAiInstance = instance;
 };
 
-router.post('/lyria/connect', async (req, res) => {
+router.post('/connect', async (req, res) => {
     if (!lyriaAiInstance) {
         lyriaState.statusMessage = "Error: Lyria AI not initialized on backend.";
         lyriaState.playbackState = 'error';
         lyriaState.error = true;
-        return res.status(500).json({ message: lyriaState.statusMessage });
+        res.status(500).json({ message: lyriaState.statusMessage });
+        return;
     }
 
     if (lyriaState.session) {
         if (!lyriaState.error) {
-            return res.status(200).json({ message: "Lyria session already active." });
+            res.status(200).json({ message: "Lyria session already active." });
+            return;
         }
         try { lyriaState.session.close(); } catch(e) {/* ignore */}
         lyriaState.session = null;
@@ -115,10 +117,11 @@ router.post('/lyria/connect', async (req, res) => {
     }
 });
 
-router.post('/lyria/play', async (req, res) => {
+router.post('/play', async (req, res) => {
     if (!lyriaState.session || lyriaState.error) {
         lyriaState.statusMessage = "No active Lyria session or session in error state.";
-        return res.status(400).json({ message: lyriaState.statusMessage });
+        res.status(400).json({ message: lyriaState.statusMessage });
+        return;
     }
     try {
         await lyriaState.session.play();
@@ -133,10 +136,11 @@ router.post('/lyria/play', async (req, res) => {
     }
 });
 
-router.post('/lyria/pause', async (req, res) => {
+router.post('/pause', async (req, res) => {
     if (!lyriaState.session || lyriaState.error) {
         lyriaState.statusMessage = "No active Lyria session or session in error state.";
-        return res.status(400).json({ message: lyriaState.statusMessage });
+        res.status(400).json({ message: lyriaState.statusMessage });
+        return;
     }
     try {
         await lyriaState.session.pause();
@@ -151,14 +155,16 @@ router.post('/lyria/pause', async (req, res) => {
     }
 });
 
-router.post('/lyria/set-prompts', async (req, res) => {
+router.post('/set-prompts', async (req, res) => {
     if (!lyriaState.session || lyriaState.error) {
         lyriaState.statusMessage = "No active Lyria session or session in error state.";
-        return res.status(400).json({ message: lyriaState.statusMessage });
+        res.status(400).json({ message: lyriaState.statusMessage });
+        return;
     }
     const { prompts } = req.body;
     if (!Array.isArray(prompts)) {
-        return res.status(400).json({ message: "Invalid prompts format." });
+        res.status(400).json({ message: "Invalid prompts format." });
+        return;
     }
     lyriaState.prompts = prompts;
     try {
@@ -173,14 +179,16 @@ router.post('/lyria/set-prompts', async (req, res) => {
     }
 });
 
-router.post('/lyria/set-config', async (req, res) => {
+router.post('/set-config', async (req, res) => {
     if (!lyriaState.session || lyriaState.error) {
         lyriaState.statusMessage = "No active Lyria session or session in error state.";
-        return res.status(400).json({ message: lyriaState.statusMessage });
+        res.status(400).json({ message: lyriaState.statusMessage });
+        return;
     }
     const { config } = req.body;
     if (typeof config !== 'object' || config === null) {
-        return res.status(400).json({ message: "Invalid config format." });
+        res.status(400).json({ message: "Invalid config format." });
+        return;
     }
     lyriaState.config = config;
     try {
@@ -195,10 +203,11 @@ router.post('/lyria/set-config', async (req, res) => {
     }
 });
 
-router.post('/lyria/reset-context', async (req, res) => {
+router.post('/reset-context', async (req, res) => {
     if (!lyriaState.session) {
         lyriaState.statusMessage = "No active Lyria session to reset.";
-        return res.status(400).json({ message: lyriaState.statusMessage });
+        res.status(400).json({ message: lyriaState.statusMessage });
+        return;
     }
     try {
         await lyriaState.session.resetContext();
@@ -213,7 +222,7 @@ router.post('/lyria/reset-context', async (req, res) => {
     }
 });
 
-router.get('/lyria/status', (req, res) => {
+router.get('/status', (req, res) => {
     res.status(200).json({
         playbackState: lyriaState.playbackState,
         statusMessage: lyriaState.statusMessage,

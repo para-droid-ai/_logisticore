@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
-import { GameState, MapType, Faction, PlayerId, SystemLogEntry, GamePhase, GameSettings, BattleReportData, NodeActivityEntry, SidebarTab, DoctrineDefinition } from './types';
+import { GameState, MapType, Faction, PlayerId, SystemLogEntry, GamePhase, GameSettings, NodeData, NodeActivityEntry, SidebarTab, DoctrineDefinition } from './types';
 import { Map } from './components/game/Map';
 import { Sidebar } from './components/game/Sidebar';
 import { Button } from './components/common/Button';
@@ -19,6 +19,7 @@ import SCSHeaderButton from './components/ui/SCSHeaderButton';
 import { useLyriaAI } from './hooks/useLyriaAI'; // Import the new hook
 
 import { COMMAND_CONSOLE_ID } from './constants';
+import { isNodeConnectedToFactionCN } from './utils/gameGraph';
 // No direct imports for game logic or AI services from local files.
 // All game state and AI interactions will go through the backend API.
 
@@ -149,10 +150,6 @@ const App: React.FC = () => {
   const [showLyriaControlsInSettings, setShowLyriaControlsInSettings] = useState(false);
   const [isLyriaSaveLoadModalOpen, setIsLyriaSaveLoadModalOpen] = useState(false);
 
-  const { lyriaPrompts, setLyriaPrompts, lyriaConfig, setLyriaConfig, lyriaPlaybackState, lyriaStatusMessage, handleLyriaPlayPause, handleAddLyriaPrompt, handleRemoveLyriaPrompt, handleLyriaPromptTextChange, handleLyriaPromptWeightChange, handleLyriaConfigChange, handleLyriaResetContext, handleSaveLyriaSettings, handleLoadLyriaSettings } = useLyriaAI({ addLogEntry });
-
-  
-
   useEffect(() => {
     gameStateRef.current = gameState;
     if (prevPhaseRef.current !== 'GAME_OVER' && gameState?.currentPhase === 'GAME_OVER' && !isEndGameReportModalOpen) {
@@ -189,6 +186,10 @@ const App: React.FC = () => {
         setHasNewSystemLogEntry(true);
     }
   }, [setGameState, activeSidebarTab]);
+
+  // Declared after addLogEntry: the hook receives it as a dependency, so it must
+  // already be initialised when useLyriaAI runs.
+  const { lyriaPrompts, setLyriaPrompts, lyriaConfig, setLyriaConfig, lyriaPlaybackState, lyriaStatusMessage, handleLyriaPlayPause, handleAddLyriaPrompt, handleRemoveLyriaPrompt, handleLyriaPromptTextChange, handleLyriaPromptWeightChange, handleLyriaConfigChange, handleLyriaResetContext, handleSaveLyriaSettings, handleLoadLyriaSettings } = useLyriaAI({ addLogEntry });
 
   const addNodeActivityEntry = useCallback((node: NodeData, message: string, type: NodeActivityEntry['type'], factionId?: PlayerId) => {
     setGameState(prev => {
@@ -324,7 +325,7 @@ const App: React.FC = () => {
     const newTranslateY = mouseY - mapContentMouseY * newScale;
 
     setMapViewport({
-      scale: targetScale,
+      scale: newScale,
       translateX: newTranslateX,
       translateY: newTranslateY,
     });
@@ -398,13 +399,13 @@ const App: React.FC = () => {
     setScratchpadHistoryFaction(gameState.factions[factionId]);
     setIsScratchpadHistoryModalOpen(true);
     if (gameState.isGameRunning) {
-      setGameState(prev => ({...prev, isGameRunning: false, gameMessage: "Game Paused"}));
+      setGameState(prev => prev ? {...prev, isGameRunning: false, gameMessage: "Game Paused"} : prev);
       addLogEntry("Game Paused: Scratchpad History opened.", "INFO");
     }
   };
   const handleCloseScratchpadHistoryModal = () => {
     setIsScratchpadHistoryModalOpen(false); setScratchpadHistoryFaction(null);
-    setGameState(prev => ({...prev, gameMessage: prev?.gameMessage === "Game Paused" ? null : prev?.gameMessage }));
+    setGameState(prev => prev ? {...prev, gameMessage: prev.gameMessage === "Game Paused" ? null : prev.gameMessage } : prev);
   };
 
 
@@ -412,21 +413,24 @@ const App: React.FC = () => {
     setSelectedBattleReportId(battleId);
     setIsBattleReportModalOpen(true);
     if (gameState?.isGameRunning) {
-      setGameState(prev => ({...prev, isGameRunning: false, gameMessage: "Game Paused"}));
+      setGameState(prev => prev ? {...prev, isGameRunning: false, gameMessage: "Game Paused"} : prev);
       addLogEntry("Game Paused: Battle Report opened.", "INFO");
     }
   };
   const handleCloseBattleReportModal = () => {
     setIsBattleReportModalOpen(false);
     setSelectedBattleReportId(null);
-    setGameState(prev => ({...prev, gameMessage: prev?.gameMessage === "Game Paused" ? null : prev?.gameMessage }));
+    setGameState(prev => prev ? {...prev, gameMessage: prev.gameMessage === "Game Paused" ? null : prev.gameMessage } : prev);
   };
+
+  const handleOpenLyriaSaveLoadModal = () => setIsLyriaSaveLoadModalOpen(true);
+  const handleCloseLyriaSaveLoadModal = () => setIsLyriaSaveLoadModalOpen(false);
 
   const handleOpenDoctrineChoiceModal = useCallback((choices: DoctrineDefinition[]) => {
     setAvailableDoctrineChoices(choices);
     setIsDoctrineChoiceModalOpen(true);
     if (gameState?.isGameRunning) {
-      setGameState(prev => ({...prev, isGameRunning: false, gameMessage: "Game Paused: Choose Doctrine"}));
+      setGameState(prev => prev ? {...prev, isGameRunning: false, gameMessage: "Game Paused: Choose Doctrine"} : prev);
       addLogEntry("Game Paused: Doctrine Choice required.", "INFO");
     }
   }, [gameState, addLogEntry]);
@@ -436,7 +440,7 @@ const App: React.FC = () => {
     addLogEntry(`Doctrine selected: ${doctrineId}`, "INFO", COMMAND_CONSOLE_ID);
     setIsDoctrineChoiceModalOpen(false);
     setAvailableDoctrineChoices([]);
-    setGameState(prev => ({...prev, gameMessage: "Applying doctrine..."}));
+    setGameState(prev => prev ? {...prev, gameMessage: "Applying doctrine..."} : prev);
 
     try {
       const response = await fetch('http://localhost:3001/api/game/action', {
@@ -468,12 +472,12 @@ const App: React.FC = () => {
             setExpandedSidebarTab(null);
         }
         if (gameState?.isGameRunning) {
-            setGameState(prev => ({...prev, isGameRunning: false, gameMessage: "Game Paused"}));
+            setGameState(prev => prev ? {...prev, isGameRunning: false, gameMessage: "Game Paused"} : prev);
             addLogEntry("Game Paused: SCS Modal opened.", "INFO");
         }
         setHasNewSCSMessage(false); // Clear notification when modal is opened
     } else {
-         setGameState(prev => ({...prev, gameMessage: prev?.gameMessage === "Game Paused" ? null : prev?.gameMessage }));
+         setGameState(prev => prev ? {...prev, gameMessage: prev.gameMessage === "Game Paused" ? null : prev.gameMessage } : prev);
     }
     setIsSCSModalOpen(openingSCSModal);
   };
@@ -484,7 +488,7 @@ const App: React.FC = () => {
     setIsSCSModalOpen(false);
     setExpandedSidebarTab(null); 
     // If game was paused due to SCS modal, clear pause message. User must manually resume.
-    setGameState(prev => ({...prev, gameMessage: prev?.gameMessage === "Game Paused" ? null : prev?.gameMessage }));
+    setGameState(prev => prev ? {...prev, gameMessage: prev.gameMessage === "Game Paused" ? null : prev.gameMessage } : prev);
   };
 
   const handleSendDirective = useCallback(async (message: string, target: PlayerId | 'BROADCAST') => {
@@ -534,9 +538,8 @@ const App: React.FC = () => {
       addLogEntry(`Failed to advance to Combat Phase: ${error instanceof Error ? error.message : 'Unknown error'}`, "ERROR");
     }
   }, [addLogEntry, activeSidebarTab, gameSettings]);
-  
 
-  
+  return (
     <div className="app-container font-space-mono flex flex-col h-screen bg-gray-900 text-gray-100">
       <header className="flex items-center justify-between p-4 bg-gray-800 shadow-md">
         <h1 className="text-2xl font-bold text-red-500">Attrition Doctrine</h1>
@@ -555,13 +558,13 @@ const App: React.FC = () => {
       </header>
 
       <main className="flex flex-1 overflow-hidden">
-        <div className="relative flex-1">
+        <div className="relative flex-1 overflow-hidden" ref={mapContainerRef}>
           {gameState && (
             <Map
               gameState={gameState}
               selectedNodeId={selectedNodeId}
               onNodeClick={handleNodeInteraction}
-              mapViewport={mapViewport}
+              mapViewport={{ ...mapViewport, isPanning }}
               setMapViewport={setMapViewport}
               mapContainerRef={mapContainerRef}
               onMouseDown={handleMapPanStart}
@@ -576,30 +579,48 @@ const App: React.FC = () => {
               {gameState.gameMessage}
             </div>
           )}
-          {gameState && <NodeActivityDisplay nodeActivity={gameState.lastTurnNodeActivity} />}
         </div>
 
+        {/* Sidebar renders as w-full/h-full, so it needs a sized column of its own. */}
         {gameState && (
+          <div className="w-[30rem] flex-shrink-0 h-full">
           <Sidebar
             gameState={gameState}
-            selectedNodeId={selectedNodeId}
-            setSelectedNodeId={setSelectedNodeId}
-            addLogEntry={addLogEntry}
-            addNodeActivityEntry={addNodeActivityEntry}
-            handleOpenBattleReportModal={handleOpenBattleReportModal}
-            activeTab={activeSidebarTab}
-            setActiveTab={setActiveSidebarTab}
-            expandedTab={expandedSidebarTab}
-            setExpandedTab={setExpandedSidebarTab}
+            activeSidebarTab={activeSidebarTab}
+            setActiveSidebarTab={setActiveSidebarTab}
+            expandedSidebarTab={expandedSidebarTab}
+            setExpandedSidebarTab={setExpandedSidebarTab}
+            onOpenBattleReportModal={handleOpenBattleReportModal}
+            commLog={gameState.commLog}
+            factions={gameState.factions}
+            hasNewSystemLogEntry={hasNewSystemLogEntry}
             setHasNewSystemLogEntry={setHasNewSystemLogEntry}
+            hasNewBattleHistoryEntry={hasNewBattleHistoryEntry}
             setHasNewBattleHistoryEntry={setHasNewBattleHistoryEntry}
+            hasNewSCSMessage={hasNewSCSMessage}
             setHasNewSCSMessage={setHasNewSCSMessage}
-            handleOpenScratchpadHistoryModal={handleOpenScratchpadHistoryModal}
-            handleSendDirective={handleSendDirective}
-            handleCombatPhase={handleCombatPhase}
           />
+          </div>
         )}
       </main>
+
+      {gameState && (
+        <div className="h-64 flex-shrink-0 border-t border-terminal-green border-opacity-30">
+          <NodeActivityDisplay
+            selectedNode={selectedNodeId ? gameState.mapNodes[selectedNodeId] || null : null}
+            lastTurnActivity={gameState.lastTurnNodeActivity}
+            factions={gameState.factions}
+            factionIntelSnapshots={gameState.factionIntelSnapshots}
+            currentTurn={gameState.turn}
+            onClosePanel={() => setSelectedNodeId(null)}
+            gameStats={gameState.gameStats}
+            mapNodes={gameState.mapNodes}
+            isFogOfWarActive={gameState.isFogOfWarActive}
+            playerFactionId={COMMAND_CONSOLE_ID}
+            isNodeConnectedToFactionCN={isNodeConnectedToFactionCN}
+          />
+        </div>
+      )}
 
       {/* Settings Modal */}
       <Modal isOpen={isSettingsModalOpen} onClose={() => setIsSettingsModalOpen(false)} title="Settings">
@@ -706,20 +727,19 @@ const App: React.FC = () => {
             </Button>
             {showLyriaControlsInSettings && (
               <LyriaControls
-                lyriaPrompts={lyriaPrompts}
-                setLyriaPrompts={setLyriaPrompts}
-                lyriaConfig={lyriaConfig}
-                setLyriaConfig={setLyriaConfig}
-                lyriaPlaybackState={lyriaPlaybackState}
-                lyriaStatusMessage={lyriaStatusMessage}
-                handleLyriaPlayPause={handleLyriaPlayPause}
-                handleAddLyriaPrompt={handleAddLyriaPrompt}
-                handleRemoveLyriaPrompt={handleRemoveLyriaPrompt}
-                handleLyriaPromptTextChange={handleLyriaPromptTextChange}
-                handleLyriaPromptWeightChange={handleLyriaPromptWeightChange}
-                handleLyriaConfigChange={handleLyriaConfigChange}
-                handleLyriaResetContext={handleLyriaResetContext}
-                handleOpenLyriaSaveLoadModal={handleOpenLyriaSaveLoadModal}
+                prompts={lyriaPrompts}
+                config={lyriaConfig}
+                onAddPrompt={handleAddLyriaPrompt}
+                onRemovePrompt={handleRemoveLyriaPrompt}
+                onPromptTextChange={handleLyriaPromptTextChange}
+                onPromptWeightChange={handleLyriaPromptWeightChange}
+                onConfigChange={handleLyriaConfigChange}
+                statusMessage={lyriaStatusMessage}
+                onPlayPauseClick={handleLyriaPlayPause}
+                onResetContextClick={handleLyriaResetContext}
+                currentPlaybackState={lyriaPlaybackState}
+                isLyriaReady={lyriaPlaybackState !== 'error'}
+                onOpenSaveLoadModal={handleOpenLyriaSaveLoadModal}
               />
             )}
           </div>
@@ -727,23 +747,27 @@ const App: React.FC = () => {
       </Modal>
 
       {/* Modifiers Modal */}
-      <Modal isOpen={isModifiersModalOpen} onClose={() => setIsModifiersModalOpen(false)} title="Game Modifiers">
-        <ModifiersModal />
-      </Modal>
+      <ModifiersModal
+        isOpen={isModifiersModalOpen}
+        onClose={() => setIsModifiersModalOpen(false)}
+        currentSettings={gameSettings}
+        onSettingsChange={setGameSettings}
+        onNewSetupRequired={handleNewSetup}
+        isGemmaModelActive={gameSettings.selectedGenAIModel.startsWith('gemma')}
+      />
 
       {/* Info Modal */}
-      <Modal isOpen={isInfoModalOpen} onClose={() => setIsInfoModalOpen(false)} title="Attrition Doctrine Info">
-        <InfoModal />
-      </Modal>
+      {isInfoModalOpen && (
+        <InfoModal isOpen={isInfoModalOpen} onClose={() => setIsInfoModalOpen(false)} />
+      )}
 
       {/* Battle Report Modal */}
-      {selectedBattleReport && (
+      {selectedBattleReport && gameState && (
         <BattleReportModal
           isOpen={isBattleReportModalOpen}
           onClose={handleCloseBattleReportModal}
           battleReport={selectedBattleReport}
-          factions={gameState?.factions}
-          nodes={gameState?.mapNodes}
+          factions={gameState.factions}
         />
       )}
 
@@ -761,6 +785,7 @@ const App: React.FC = () => {
         <ScratchpadHistoryModal
           isOpen={isScratchpadHistoryModalOpen}
           onClose={handleCloseScratchpadHistoryModal}
+          history={gameState?.opPlanHistory?.[scratchpadHistoryFaction.id] || []}
           faction={scratchpadHistoryFaction}
         />
       )}
@@ -770,9 +795,10 @@ const App: React.FC = () => {
         <SCSModal
           isOpen={isSCSModalOpen}
           onClose={toggleSCSModal}
-          gameState={gameState}
-          handleSendDirective={handleSendDirective}
-          handleDockSCSPanel={handleDockSCSPanel}
+          commLog={gameState.commLog}
+          onSendDirective={handleSendDirective}
+          factions={gameState.factions}
+          onDockToSidebar={handleDockSCSPanel}
         />
       )}
 

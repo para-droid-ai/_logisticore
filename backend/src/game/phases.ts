@@ -1,11 +1,12 @@
-import { GameState, PlayerId, OpPlan, CommLogEntry, GameSettings, OpPlanHistoryEntry, SystemLogEntry, NodeActivityEntry, NodeData, GamePhase, BattleReportData, BattleRoundDetail } from '../types';
+import { GameState, PlayerId, OpPlan, CommLogEntry, GameSettings, OpPlanHistoryEntry, SystemLogEntry, NodeActivityEntry, GamePhase, BattleReportData, BattleRoundDetail, DoctrineDefinition } from '../types';
 import { generateOpPlanFromGemini, generateStrategicCommunique, getAIActionFromGemini, chooseDoctrineFromGemini } from '../services/geminiService';
-import { AI1_ID, AI2_ID, COMMAND_CONSOLE_ID, FACTION_COLORS, SABOTAGE_IH_OUTPUT_REDUCTION_FACTOR, QR_PER_CONNECTED_NODE_IN_LARGEST_NETWORK, UNITS_REINFORCED_PER_NODE, NEUTRAL_ID, DEPLOYMENT_MAX_UNITS_PER_TURN, ATTRITION_COST_STANDARD_UNIT_MAT, FORT_HP_PER_LEVEL, FORT_REPAIR_MAT_COST_PER_HP, MAX_FORTIFICATION_LEVEL, FORT_UPGRADE_LEVEL_MAT_COST, ATTRITION_COST_ARTILLERY_QR, ATTRITION_COST_ARTILLERY_MAT_CREATION, MAX_ARTILLERY_PER_NODE, ATTRITION_COST_ARTILLERY_MOVE_MAT_PER_PIECE, ATTRITION_AMMO_COST_ARTILLERY_STRIKE, ARTILLERY_STRIKE_DAMAGE_PER_GUN, ARTILLERY_STRIKE_FORT_HP_DAMAGE_PER_GUN, RECON_ARRAY_ACTIVATION_COST_QR, RECON_ARRAY_ACTIVATION_COST_MAT, RECON_PULSE_COST_QR, RECON_PULSE_COST_MAT, ATTRITION_COST_INFILTRATOR_MAT, MAX_INFILTRATORS_PER_NODE_FROM_ONE_FACTION, SABOTAGE_BASE_SUCCESS_CHANCE, MAX_ALARM_LEVEL, SABOTAGE_MAT_DRAIN_AMOUNT, SABOTAGE_INTERDICTION_TURNS, SABOTAGE_FORT_DESTRUCTION_CHANCE, SABOTAGE_DETECTION_CHANCE_ON_FAILURE, FORTIFICATION_DEFENSE_BONUS_PER_LEVEL, BATTLE_FORT_HP_DAMAGE_PER_ROUND, VETERAN_TRAINING_NODE_TYPE, VETERAN_TRAINING_MAT_COST, VETERAN_TRAINING_TIME_TURNS, VETERAN_COMBAT_BONUS, BATTLE_PROMOTION_RATIO, DOCTRINE_PHASE_INTERVAL, DOCTRINE_STANDARD_START_TURN } from '../../constants';
+import { AI1_ID, AI2_ID, COMMAND_CONSOLE_ID, FACTION_COLORS, SABOTAGE_IH_OUTPUT_REDUCTION_FACTOR, QR_PER_CONNECTED_NODE_IN_LARGEST_NETWORK, UNITS_REINFORCED_PER_NODE, NEUTRAL_ID, DEPLOYMENT_MAX_UNITS_PER_TURN, ATTRITION_COST_STANDARD_UNIT_MAT, FORT_HP_PER_LEVEL, FORT_REPAIR_MAT_COST_PER_HP, MAX_FORTIFICATION_LEVEL, FORT_UPGRADE_LEVEL_MAT_COST, ATTRITION_COST_ARTILLERY_QR, ATTRITION_COST_ARTILLERY_MAT_CREATION, MAX_ARTILLERY_PER_NODE, ATTRITION_COST_ARTILLERY_MOVE_MAT_PER_PIECE, ATTRITION_AMMO_COST_ARTILLERY_STRIKE, ARTILLERY_STRIKE_DAMAGE_PER_GUN, ARTILLERY_STRIKE_FORT_HP_DAMAGE_PER_GUN, RECON_ARRAY_ACTIVATION_COST_QR, RECON_ARRAY_ACTIVATION_COST_MAT, RECON_PULSE_COST_QR, RECON_PULSE_COST_MAT, ATTRITION_COST_INFILTRATOR_MAT, MAX_INFILTRATORS_PER_NODE_FROM_ONE_FACTION, SABOTAGE_BASE_SUCCESS_CHANCE, MAX_ALARM_LEVEL, SABOTAGE_MAT_DRAIN_AMOUNT, SABOTAGE_INTERDICTION_TURNS, SABOTAGE_FORT_DESTRUCTION_CHANCE, SABOTAGE_DETECTION_CHANCE_ON_FAILURE, FORTIFICATION_DEFENSE_BONUS_PER_LEVEL, BATTLE_FORT_HP_DAMAGE_PER_ROUND, VETERAN_TRAINING_NODE_TYPE, VETERAN_TRAINING_MAT_COST, VETERAN_TRAINING_TIME_TURNS, VETERAN_COMBAT_BONUS, BATTLE_PROMOTION_RATIO, DOCTRINE_PHASE_INTERVAL, DOCTRINE_STANDARD_START_TURN } from '../../../constants';
 import { isNodeConnectedToFactionCN, isNodeVisibleForAI } from './utils';
 import { calculateFactionStats } from './game';
 import { applyDoctrineEffects } from './doctrines';
+import { DOCTRINE_LIBRARY } from '../../../data/doctrines';
 
-export const handleFluctuationPhase = async (gameState: GameState, gameSettings: GameSettings, addLogEntry: any, setGameState: any, activeSidebarTab: any, setHasNewSCSMessage: any, isGemmaModelActive: boolean): Promise<GameState> => {
+export const handleFluctuationPhase = async (gameState: GameState, gameSettings: GameSettings, addLogEntry: any, setGameState: (updater: (prev: GameState) => GameState) => void, activeSidebarTab: any, setHasNewSCSMessage: any, isGemmaModelActive: boolean): Promise<GameState> => {
     addLogEntry(`Starting FLUCTUATION phase for Turn ${gameState.turn}.`, 'PHASE_TRANSITION', undefined, 'FLUCTUATION');
     let newGameState = { ...gameState, gameMessage: "AI generating OpPlans & Comms..." };
 
@@ -101,7 +102,7 @@ export const handleFluctuationPhase = async (gameState: GameState, gameSettings:
     };
 };
 
-export const handleManeuverPhase = async (factionId: PlayerId, gameState: GameState, gameSettings: GameSettings, addLogEntry: any, setGameState: any, activeSidebarTab: any, setHasNewSCSMessage: any, isGemmaModelActive: boolean, zoomToCoordinates: any, autoResetViewTimer: any, handleResetView: any, setAutoResetViewTimer: any, addNodeActivityEntry: any) => {
+export const handleManeuverPhase = async (factionId: PlayerId, gameState: GameState, gameSettings: GameSettings, addLogEntry: any, setGameState: (updater: (prev: GameState) => GameState) => void, activeSidebarTab: any, setHasNewSCSMessage: any, isGemmaModelActive: boolean, addNodeActivityEntry: any) => {
     const initialGameState = gameState;
     addLogEntry(`Starting MANEUVER phase for ${initialGameState.factions[factionId].name}.`, 'PHASE_TRANSITION', factionId, `MANEUVER_${factionId}` as GamePhase);
     setGameState(prev => ({ ...prev, gameMessage: `AI ${initialGameState.factions[factionId].name} is planning maneuvers...` }));
@@ -549,9 +550,6 @@ export const handleManeuverPhase = async (factionId: PlayerId, gameState: GameSt
         }
         
         const newSystemLog = [...prev.systemLog, ...eventLogs];
-        if (eventLogs.length > 0 && activeSidebarTab !== 'SYSTEM_LOG') {
-          setHasNewSystemLogEntry(true);
-        }
 
         const updatedStats = calculateFactionStats(newNodes, factionId);
         newFactions[factionId] = { ...newFactions[factionId], ...updatedStats };
@@ -575,19 +573,6 @@ export const handleManeuverPhase = async (factionId: PlayerId, gameState: GameSt
           gameMessage: null,
         };
       });
-      let zoomNodeId: string | null = null;
-      if (['DEPLOY_UNITS', 'BUILD_FORTIFICATIONS', 'PURCHASE_ARTILLERY', 'ACTIVATE_RECON_ARRAY', 'PERFORM_RECON_PULSE', 'TRAIN_INFILTRATOR', 'SABOTAGE_MATERIEL'].includes(aiAction.type) && aiAction.params.nodeId) {
-          zoomNodeId = aiAction.params.nodeId;
-          if (aiAction.type === 'TRAIN_INFILTRATOR' && aiAction.params.targetNodeId) zoomNodeId = aiAction.params.targetNodeId;
-      } else if (['MOVE_UNITS', 'ATTACK_NODE', 'REINFORCE_NODE', 'MOVE_ARTILLERY', 'ARTILLERY_STRIKE'].includes(aiAction.type) && aiAction.params.targetNodeId) {
-          zoomNodeId = aiAction.params.targetNodeId;
-      }
-      if (zoomNodeId && gameStateRef.current.mapNodes[zoomNodeId]) {
-          zoomToCoordinates(gameStateRef.current.mapNodes[zoomNodeId].x, gameStateRef.current.mapNodes[zoomNodeId].y, 1.3);
-          if (autoResetViewTimer) window.clearTimeout(autoResetViewTimer);
-          const timerId = window.setTimeout(() => handleResetView(), AUTO_RESET_VIEW_DELAY_MS);
-          setAutoResetViewTimer(timerId);
-      }
 
     } else {
       addLogEntry(`AI ${initialGameState.factions[factionId].name} failed to decide on an action. Holding position.`, 'ERROR', factionId, `MANEUVER_${factionId}` as GamePhase);
@@ -629,12 +614,11 @@ export const handleResourcePhase = (gameState: GameState, addLogEntry: any, game
         newGameState.gameMessage = "Choose your doctrine!";
         // Populate doctrine choices for AI factions
         const choices = getRandomDoctrines(2);
-        newGameState.currentDoctrineChoices = {};
-        for (const factionId in newGameState.factions) {
-            if (factionId === AI1_ID || factionId === AI2_ID) {
-                newGameState.currentDoctrineChoices[factionId as PlayerId] = choices;
-            }
+        const doctrineChoices: Partial<Record<PlayerId, DoctrineDefinition[]>> = {};
+        for (const factionId of [AI1_ID, AI2_ID] as PlayerId[]) {
+            doctrineChoices[factionId] = choices;
         }
+        newGameState.currentDoctrineChoices = doctrineChoices;
     } else {
         newGameState.currentPhase = 'MANEUVER_AXIOM';
         newGameState.activePlayerForManeuver = AI2_ID;
@@ -794,8 +778,10 @@ export const handleCombatPhase = (gameState: GameState, addLogEntry: any, addNod
                             veteranUnits: defenderVeteranUnits,
                         };
                     }
-            // Clear pending attackers for the node
-            newGameState.mapNodes[nodeId].pendingAttackers = {};
+                }
+
+                // Clear pending attackers for the node
+                newGameState.mapNodes[nodeId].pendingAttackers = {};
         }
     }
 
@@ -851,8 +837,6 @@ export const handleUpkeepPhase = (gameState: GameState, addLogEntry: any): GameS
     return newGameState;
 };
 
-import { DOCTRINE_LIBRARY } from '../../data/doctrines';
-
 const getRandomDoctrines = (count: number) => {
     const shuffled = [...DOCTRINE_LIBRARY].sort(() => 0.5 - Math.random());
     return shuffled.slice(0, count);
@@ -862,10 +846,11 @@ export const handleDoctrinePhase = async (gameState: GameState, addLogEntry: any
     let newGameState = { ...gameState };
     addLogEntry(`Starting DOCTRINE phase for Turn ${newGameState.turn}.`, 'PHASE_TRANSITION', undefined, 'DOCTRINE');
 
-    newGameState.currentDoctrineChoices = {};
+    const doctrineChoices: Partial<Record<PlayerId, DoctrineDefinition[]>> = {};
+    newGameState.currentDoctrineChoices = doctrineChoices;
     for (const factionId of [AI1_ID, AI2_ID] as PlayerId[]) {
         const choices = getRandomDoctrines(2);
-        newGameState.currentDoctrineChoices[factionId as PlayerId] = choices;
+        doctrineChoices[factionId] = choices;
         addLogEntry(`${newGameState.factions[factionId as PlayerId].name} is presented with new doctrines.`, 'EVENT', factionId as PlayerId, 'DOCTRINE');
 
         const chosenDoctrineId = await chooseDoctrineFromGemini(
@@ -894,8 +879,6 @@ export const handleDoctrinePhase = async (gameState: GameState, addLogEntry: any
                 });
             }
         }
-    }
-
     }
 
     newGameState.currentPhase = 'FLUCTUATION';

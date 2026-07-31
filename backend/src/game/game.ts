@@ -1,6 +1,6 @@
-import { GameState, PlayerId, NodeData, Faction, BattleReportData, SystemLogEntry, GamePhase, OpPlan, CommLogEntry, GameSettings } from '../types';
+import { GameState, PlayerId, NodeData, Faction, MapType, GameSettings } from '../types';
 import { getMapData } from '../../../data/mapData';
-import { AI1_ID, AI2_ID, NEUTRAL_ID, COMMAND_CONSOLE_ID, QR_PER_CONNECTED_NODE_IN_LARGEST_NETWORK, SABOTAGE_IH_OUTPUT_REDUCTION_FACTOR, ATTRITION_UPKEEP_STANDARD, ATTRITION_UPKEEP_FORTRESS, RECON_ARRAY_UPKEEP_MAT, FORT_HP_PER_LEVEL, VETERAN_COMBAT_BONUS } from '../../../constants';
+import { AI1_ID, AI2_ID, NEUTRAL_ID, COMMAND_CONSOLE_ID, FACTION_COLORS, ATTRITION_STARTING_QR, ATTRITION_STARTING_MAT } from '../../../constants';
 
 const AEI_HISTORY_LENGTH = 3;
 
@@ -52,7 +52,7 @@ const createInitialFaction = (id: PlayerId, name: string, color: string): Factio
   enemyMatDrainedBySabotage: 0,
 });
 
-const calculateFactionStats = (nodes: Record<string, NodeData>, factionId: PlayerId): Partial<Faction> => {
+export const calculateFactionStats = (nodes: Record<string, NodeData>, factionId: PlayerId): Partial<Faction> => {
     let nodesControlled = 0;
     let totalUnits = 0;
     let totalArtillery = 0;
@@ -76,7 +76,7 @@ const calculateFactionStats = (nodes: Record<string, NodeData>, factionId: Playe
 };
 
 
-const createInitialGameState = (mapType: MapType, settings: GameSettings): GameState => {
+export const createInitialGameState = (mapType: MapType, settings: GameSettings): GameState => {
   const initialNodes = getMapData(mapType, settings.isFoWEnabledForNewGame);
   const initialFactions: Record<PlayerId, Faction> = {
     'AXIOM': createInitialFaction(AI2_ID, 'AXIOM', FACTION_COLORS[AI2_ID].primary),

@@ -1,5 +1,5 @@
 
-import { PlayerId, LiveMusicGenerationConfig, LyriaScale, GenAiScale } from './types';
+import { PlayerId, NodeType, LiveMusicGenerationConfig, LyriaScale, GenAiScale } from './types';
 
 // --- FACTION & SYSTEM IDENTIFIERS ---
 export const AI1_ID: PlayerId = 'GEM-Q';
