@@ -1,0 +1,621 @@
+<title>Logisticore — Dashboard Refactor Proposal</title>
+
+<style>
+  /* Committed single theme: this is a mockup of a dark-only instrument panel.
+     Palette inherits the project's existing terminal tokens. */
+  :root {
+    --ground:   #090D12;
+    --panel:    #111820;
+    --panel-2:  #18212B;
+    --line:     #24313D;
+    --line-hot: #2F4150;
+    --ink:      #C9D1D9;
+    --ink-dim:  #7C8B99;
+    --ink-mute: #55636F;
+
+    --green:    #39FF14;   /* chrome + affordances (project token) */
+    --cyan:     #00FFFF;   /* AXIOM (project token) */
+    --red:      #FF003F;   /* GEM-Q (project token) */
+    --amber:    #FFB000;   /* severity: warning */
+    --orange:   #FF6B1A;   /* severity: critical (NOT the faction red) */
+
+    --mono: "Courier New", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    --sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+
+    --fs-xs: 0.6875rem;
+    --fs-sm: 0.8125rem;
+    --fs-md: 0.9375rem;
+    --fs-lg: 1.125rem;
+    --fs-xl: 1.5rem;
+    --fs-2xl: 2.125rem;
+
+    --gap: 1.5rem;
+    --radius: 3px;
+  }
+
+  * { box-sizing: border-box; }
+
+  body {
+    margin: 0;
+    background: var(--ground);
+    color: var(--ink);
+    font-family: var(--sans);
+    font-size: var(--fs-md);
+    line-height: 1.6;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .wrap {
+    max-width: 68rem;
+    margin: 0 auto;
+    padding: 3.5rem 1.5rem 6rem;
+    display: flex;
+    flex-direction: column;
+    gap: 3.5rem;
+  }
+
+  /* Machine output is mono; human argument is sans. The split encodes authorship. */
+  h1, h2, h3, .label, .datum, code, .zone, table { font-family: var(--mono); }
+
+  h1 {
+    font-size: var(--fs-2xl);
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--green);
+    margin: 0;
+    text-wrap: balance;
+  }
+
+  h2 {
+    font-size: var(--fs-lg);
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--ink);
+    margin: 0 0 0.25rem;
+    padding-bottom: 0.6rem;
+    border-bottom: 1px solid var(--line);
+  }
+
+  h3 {
+    font-size: var(--fs-sm);
+    font-weight: 700;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--ink-dim);
+    margin: 0;
+  }
+
+  p { margin: 0; max-width: 64ch; }
+  section { display: flex; flex-direction: column; gap: 1.1rem; }
+
+  .lede { font-size: var(--fs-lg); color: var(--ink); max-width: 60ch; text-wrap: balance; }
+  .eyebrow {
+    font-family: var(--mono);
+    font-size: var(--fs-xs);
+    letter-spacing: 0.22em;
+    text-transform: uppercase;
+    color: var(--ink-mute);
+  }
+
+  /* ---- evidence list ---- */
+  .findings { display: grid; gap: 0.55rem; }
+  .finding {
+    display: grid;
+    grid-template-columns: 5.5rem 1fr;
+    gap: 1rem;
+    align-items: baseline;
+    padding: 0.7rem 0.9rem;
+    background: var(--panel);
+    border-left: 2px solid var(--line-hot);
+    border-radius: 0 var(--radius) var(--radius) 0;
+  }
+  .finding.crit { border-left-color: var(--orange); }
+  .finding.warn { border-left-color: var(--amber); }
+  .finding .datum {
+    font-size: var(--fs-lg);
+    font-weight: 700;
+    color: var(--ink);
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -0.01em;
+  }
+  .finding.crit .datum { color: var(--orange); }
+  .finding.warn .datum { color: var(--amber); }
+  .finding p { font-size: var(--fs-sm); color: var(--ink-dim); }
+  .finding strong { color: var(--ink); font-weight: 600; }
+
+  /* ---- wireframe ---- */
+  .frame {
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 0.75rem;
+    overflow-x: auto;
+  }
+  .wire {
+    min-width: 40rem;
+    display: grid;
+    grid-template-columns: 8.5rem 1fr 11rem;
+    grid-template-rows: auto 1fr auto;
+    gap: 0.5rem;
+    height: 27rem;
+  }
+  .zone {
+    background: var(--panel-2);
+    border: 1px solid var(--line);
+    border-radius: 2px;
+    padding: 0.5rem 0.6rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.3rem;
+    min-width: 0;
+    font-size: var(--fs-xs);
+    color: var(--ink-mute);
+  }
+  .zone .zt {
+    font-size: var(--fs-xs);
+    letter-spacing: 0.13em;
+    text-transform: uppercase;
+    color: var(--ink);
+    font-weight: 700;
+  }
+  .zone .zn { color: var(--ink-mute); line-height: 1.45; }
+  .zone.accent { border-color: var(--green); box-shadow: inset 0 0 0 1px rgba(57,255,20,0.12); }
+  .zone.accent .zt { color: var(--green); }
+
+  .z-cmd  { grid-column: 1 / -1; }
+  .z-map  { grid-row: 2; }
+  .z-btm  { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; padding: 0; background: none; border: 0; }
+
+  .stepper { display: flex; gap: 2px; margin-top: 0.15rem; flex-wrap: wrap; }
+  .step {
+    flex: 1 1 auto;
+    min-width: 2.2rem;
+    text-align: center;
+    padding: 2px 3px;
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 1px;
+    font-size: 0.5625rem;
+    letter-spacing: 0.05em;
+    color: var(--ink-mute);
+  }
+  .step.on { background: rgba(57,255,20,0.13); border-color: var(--green); color: var(--green); }
+
+  .mapdots { flex: 1; position: relative; margin-top: 0.2rem; }
+  .mapdots i {
+    position: absolute; width: 9px; height: 9px; border-radius: 50%;
+    transform: translate(-50%,-50%);
+  }
+  .mapdots i.c { background: var(--cyan); }
+  .mapdots i.r { background: var(--red); }
+  .mapdots i.n { background: var(--ink-mute); }
+  .mapdots svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+
+  .caption { font-size: var(--fs-sm); color: var(--ink-mute); font-family: var(--sans); }
+
+  /* ---- change table ---- */
+  .tablewrap { overflow-x: auto; border: 1px solid var(--line); border-radius: var(--radius); }
+  table { border-collapse: collapse; width: 100%; min-width: 34rem; font-size: var(--fs-sm); }
+  thead th {
+    text-align: left;
+    font-size: var(--fs-xs);
+    letter-spacing: 0.13em;
+    text-transform: uppercase;
+    color: var(--ink-mute);
+    font-weight: 700;
+    padding: 0.6rem 0.9rem;
+    background: var(--panel-2);
+    border-bottom: 1px solid var(--line);
+    white-space: nowrap;
+  }
+  tbody td { padding: 0.65rem 0.9rem; border-bottom: 1px solid var(--line); vertical-align: top; color: var(--ink-dim); }
+  tbody tr:last-child td { border-bottom: 0; }
+  tbody td:first-child { color: var(--ink); }
+  .pill {
+    display: inline-block; padding: 1px 7px; border-radius: 9px;
+    font-size: var(--fs-xs); letter-spacing: 0.06em; text-transform: uppercase; white-space: nowrap;
+  }
+  .pill.hi { background: rgba(57,255,20,0.14); color: var(--green); border: 1px solid rgba(57,255,20,0.4); }
+  .pill.md { background: rgba(255,176,0,0.13); color: var(--amber); border: 1px solid rgba(255,176,0,0.35); }
+  .pill.lo { background: rgba(124,139,153,0.12); color: var(--ink-dim); border: 1px solid var(--line-hot); }
+
+  /* ---- avatar demo ---- */
+  .demo { display: grid; grid-template-columns: minmax(0,1fr) 15rem; gap: var(--gap); align-items: start; }
+  .controls { display: flex; flex-direction: column; gap: 0.9rem; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 1.1rem; }
+  .ctl { display: flex; flex-direction: column; gap: 0.3rem; }
+  .ctl label { font-family: var(--mono); font-size: var(--fs-xs); letter-spacing: 0.1em; text-transform: uppercase; color: var(--ink-dim); display: flex; justify-content: space-between; }
+  .ctl label b { color: var(--ink); font-variant-numeric: tabular-nums; }
+  input[type=range] { width: 100%; accent-color: var(--green); }
+  input[type=range]:focus-visible { outline: 2px solid var(--green); outline-offset: 3px; }
+
+  .portrait { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 1.1rem; display: flex; flex-direction: column; gap: 0.75rem; align-items: center; }
+  .ring { width: 9rem; height: 9rem; position: relative; }
+  .ring canvas { width: 100%; height: 100%; display: block; }
+  .stateName { font-family: var(--mono); font-size: var(--fs-sm); letter-spacing: 0.16em; text-transform: uppercase; font-weight: 700; }
+  .stateMeta { font-family: var(--mono); font-size: var(--fs-xs); color: var(--ink-mute); letter-spacing: 0.08em; text-align: center; }
+  .ladder { display: flex; gap: 3px; width: 100%; }
+  .rung { flex: 1; height: 4px; background: var(--line); border-radius: 2px; }
+
+  ul.tight { margin: 0; padding-left: 1.1rem; display: flex; flex-direction: column; gap: 0.4rem; max-width: 64ch; }
+  ul.tight li { color: var(--ink-dim); }
+  ul.tight li strong { color: var(--ink); font-weight: 600; }
+  code { background: var(--panel-2); border: 1px solid var(--line); border-radius: 2px; padding: 0.05em 0.35em; font-size: 0.9em; color: var(--ink); }
+
+  .split { display: grid; grid-template-columns: 1fr 1fr; gap: var(--gap); }
+  .note { background: var(--panel); border: 1px solid var(--line); border-left: 2px solid var(--amber); border-radius: 0 var(--radius) var(--radius) 0; padding: 0.9rem 1.1rem; }
+  .note h3 { color: var(--amber); margin-bottom: 0.4rem; }
+  .note p { font-size: var(--fs-sm); color: var(--ink-dim); }
+
+  @media (max-width: 46rem) {
+    .demo, .split { grid-template-columns: 1fr; }
+    .wire { grid-template-columns: 7rem 1fr 8rem; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    * { transition: none !important; animation: none !important; }
+  }
+</style>
+
+<div class="wrap">
+
+  <header style="display:flex;flex-direction:column;gap:0.9rem;">
+    <span class="eyebrow">Logisticore · Interface Proposal</span>
+    <h1>From game HUD to instrument panel</h1>
+    <p class="lede">
+      Logisticore is not a game with a spectator mode — it is an experiment about two language
+      models fighting over a graph. The interface should be read like a monitoring console,
+      not played like an RTS. Everything below is measured against the running build.
+    </p>
+  </header>
+
+  <section>
+    <h2>What the current build actually does</h2>
+    <div class="findings">
+      <div class="finding crit">
+        <span class="datum">1024px</span>
+        <p><strong>The map becomes unreadable.</strong> Nodes are positioned by percentage but drawn at a
+        fixed pixel size, so density scales with the container. Labels begin colliding at 1440px and
+        pile up completely by 1024px. No page-level horizontal overflow — the failure is legibility, not layout.</p>
+      </div>
+      <div class="finding crit">
+        <span class="datum">2×</span>
+        <p><strong>Two independent auto-rotating carousels.</strong> The attrition report cycles 6 pages every
+        10s, each OpPlan panel cycles 6 pages every 8s, all unsynchronised. The screen is never in a
+        reproducible state, and you cannot hold both factions on the same section long enough to compare them.
+        For an instrument this is the single most damaging decision.</p>
+      </div>
+      <div class="finding warn">
+        <span class="datum">3</span>
+        <p><strong>Three surfaces show the same faction numbers.</strong> MAT and Units Lost each appear in the
+        sidebar overview and again in the attrition report; <code>nodesControlled</code> appears only in the
+        report and never in the sidebar. There is no single canonical place to read a faction's state.</p>
+      </div>
+      <div class="finding warn">
+        <span class="datum">FF003F</span>
+        <p><strong>Faction colour and severity colour collide.</strong> GEM-Q is red; danger is also red. A losing
+        AXIOM and a healthy GEM-Q are encoded in the same hue. Severity needs its own channel — amber and
+        orange — with red reserved for faction identity.</p>
+      </div>
+      <div class="finding">
+        <span class="datum">0</span>
+        <p><strong>No access to history.</strong> The state already carries <code>opPlanHistory</code>,
+        <code>battleLog</code>, <code>systemLog</code> and per-turn durations, but the UI only ever renders
+        "now". A 60-turn run is watched live or not at all.</p>
+      </div>
+      <div class="finding">
+        <span class="datum">↓fold</span>
+        <p><strong>The event feed falls off screen.</strong> At 1280px the sidebar's log tabs sit below the fold —
+        the most time-sensitive panel is the first thing lost when the window shrinks.</p>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <h2>Proposed layout</h2>
+    <p class="caption">
+      Four fixed zones, one of which is the map and gets the space. Nothing auto-rotates.
+      Every panel has one job and one owner of each number.
+    </p>
+
+    <div class="frame">
+      <div class="wire">
+
+        <div class="zone accent z-cmd">
+          <span class="zt">Command bar — always visible</span>
+          <span class="zn">Turn 12/60 · run / pause / step · speed · <em>turn scrubber</em></span>
+          <div class="stepper">
+            <span class="step">FLUX</span><span class="step">RESRC</span><span class="step on">DOCTR</span>
+            <span class="step">MNVR·A</span><span class="step">MNVR·G</span><span class="step">COMBAT</span>
+            <span class="step">FORT·A</span><span class="step">FORT·G</span><span class="step">UPKEEP</span>
+          </div>
+        </div>
+
+        <div class="zone">
+          <span class="zt">Faction diff</span>
+          <span class="zn">The one canonical readout. AXIOM │ GEM-Q side by side, per-turn delta
+          (▲▼) on every row, sparkline per metric. Collapses to icons under 1280.</span>
+        </div>
+
+        <div class="zone accent z-map">
+          <span class="zt">Theatre map — primary</span>
+          <span class="zn">Fit-to-bounds on resize · labels declutter by zoom · turn arrows for
+          this turn's moves · captured nodes flash</span>
+          <div class="mapdots" aria-hidden="true">
+            <svg viewBox="0 0 100 100" preserveAspectRatio="none">
+              <line x1="12" y1="50" x2="30" y2="30" stroke="#2F4150" stroke-width="0.6"></line>
+              <line x1="12" y1="50" x2="30" y2="70" stroke="#2F4150" stroke-width="0.6"></line>
+              <line x1="30" y1="30" x2="50" y2="50" stroke="#2F4150" stroke-width="0.6"></line>
+              <line x1="30" y1="70" x2="50" y2="50" stroke="#2F4150" stroke-width="0.6"></line>
+              <line x1="50" y1="50" x2="70" y2="30" stroke="#2F4150" stroke-width="0.6"></line>
+              <line x1="50" y1="50" x2="70" y2="70" stroke="#2F4150" stroke-width="0.6"></line>
+              <line x1="70" y1="30" x2="88" y2="50" stroke="#2F4150" stroke-width="0.6"></line>
+              <line x1="70" y1="70" x2="88" y2="50" stroke="#2F4150" stroke-width="0.6"></line>
+              <line x1="50" y1="50" x2="70" y2="30" stroke="#FF003F" stroke-width="1.1" opacity="0.85"></line>
+            </svg>
+            <i class="c" style="left:12%;top:50%"></i>
+            <i class="c" style="left:30%;top:30%"></i>
+            <i class="c" style="left:30%;top:70%"></i>
+            <i class="n" style="left:50%;top:50%"></i>
+            <i class="r" style="left:70%;top:30%"></i>
+            <i class="r" style="left:70%;top:70%"></i>
+            <i class="r" style="left:88%;top:50%"></i>
+          </div>
+        </div>
+
+        <div class="zone">
+          <span class="zt">Event stream</span>
+          <span class="zn">System log · battles · SCS as tabs. Pinned to full height so it never
+          drops below the fold. Filter by faction and phase.</span>
+        </div>
+
+        <div class="z-btm">
+          <div class="zone">
+            <span class="zt">AXIOM · plan &amp; reasoning</span>
+            <span class="zn">Objective, operation, task queue with completion state.
+            Scratchpad section chosen by segmented control — <em>never auto-rotating</em>.</span>
+          </div>
+          <div class="zone">
+            <span class="zt">GEM-Q · plan &amp; reasoning</span>
+            <span class="zn">Locked to the same scratchpad section as AXIOM, so the two are
+            always directly comparable. Resizable, collapsible drawer.</span>
+          </div>
+        </div>
+
+      </div>
+    </div>
+
+    <p class="caption">
+      Breakpoints: under 1280 the faction diff collapses to an icon rail; under 1024 the layout becomes a
+      single column with a Map / Analysis / Logs switcher. A wide screen is a legitimate target for this
+      class of tool — the goal is graceful degradation, not phone parity.
+    </p>
+  </section>
+
+  <section>
+    <h2>Direct changes, by value over effort</h2>
+    <div class="tablewrap">
+      <table>
+        <thead>
+          <tr><th>Change</th><th>Why it matters</th><th>Value</th><th>Effort</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>Kill both auto-carousels</td>
+            <td>Replace with segmented section pickers, with the two faction panels locked to the same section. Makes the screen reproducible and the factions comparable.</td>
+            <td><span class="pill hi">Highest</span></td><td><span class="pill lo">Hours</span></td>
+          </tr>
+          <tr>
+            <td>Phase stepper</td>
+            <td>Nine phases as a lit stepper instead of the text field <code>Phase: RESOURCE</code>. You can see where the loop is and where it stalls.</td>
+            <td><span class="pill hi">High</span></td><td><span class="pill lo">Hours</span></td>
+          </tr>
+          <tr>
+            <td>Node → plan linkage</td>
+            <td>Click a node: show which faction's OpPlan targets it and the scratchpad sentence naming it. Ties model reasoning to the board — the single most valuable feature for this experiment.</td>
+            <td><span class="pill hi">Highest</span></td><td><span class="pill md">Day</span></td>
+          </tr>
+          <tr>
+            <td>One faction diff table</td>
+            <td>Collapse three overlapping readouts into one, with per-turn deltas. Trend is what a war-sim reader needs; absolutes alone hide it.</td>
+            <td><span class="pill hi">High</span></td><td><span class="pill md">Day</span></td>
+          </tr>
+          <tr>
+            <td>Map fit-to-bounds + declutter</td>
+            <td>Scale node radius and hide labels by zoom. Fixes the 1024–1440px collapse.</td>
+            <td><span class="pill hi">High</span></td><td><span class="pill md">Day</span></td>
+          </tr>
+          <tr>
+            <td>Turn scrubber / replay</td>
+            <td>History is already in state. Scrub to any turn and watch the plan and board together.</td>
+            <td><span class="pill hi">High</span></td><td><span class="pill md">Days</span></td>
+          </tr>
+          <tr>
+            <td>Turn-diff on the map</td>
+            <td>Attack arrows and capture flashes for the current turn, so a phase advance shows what changed rather than silently re-rendering.</td>
+            <td><span class="pill md">Medium</span></td><td><span class="pill md">Day</span></td>
+          </tr>
+          <tr>
+            <td>Severity colour channel</td>
+            <td>Move warning/critical to amber and orange; keep cyan and red for faction identity only.</td>
+            <td><span class="pill md">Medium</span></td><td><span class="pill lo">Hours</span></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section>
+    <h2>Faction avatars — the version that works</h2>
+
+    <div class="note">
+      <h3>Why not per-turn image generation</h3>
+      <p>
+        The turn loop already costs 6 model calls; the plan is to get that to roughly 1.3. Generating two
+        portraits per turn would add more calls than the entire optimised text budget, at seconds of latency
+        each, on the critical path. Worse, a generated portrait is non-deterministic — two runs of identical
+        state produce different images, which breaks the reproducibility the experiment depends on. And a
+        portrait cannot be read at a glance: "worried general" is ambiguous where a colour and a number are not.
+      </p>
+    </div>
+
+    <p>
+      Composition beats generation here. Derive a <strong>pressure index</strong> from state you already
+      track — MAT trend, units lost per turn, nodes lost, battle success rate — quantise it to five bands, and
+      swap between five portraits generated <em>once, offline</em>. Zero runtime calls, fully deterministic,
+      instantly legible, and still genuinely driven by the game. Layer the live data on top: a status ring
+      coloured by the index, a posture badge from <code>opPlan.priority</code>, and the current operation name.
+    </p>
+
+    <div class="demo">
+      <div class="controls">
+        <h3>Drag the inputs — the state is computed, not invented</h3>
+        <div class="ctl">
+          <label for="mat">MAT net income <b id="matv">+50</b></label>
+          <input type="range" id="mat" min="-60" max="60" value="50">
+        </div>
+        <div class="ctl">
+          <label for="loss">Units lost this turn <b id="lossv">6</b></label>
+          <input type="range" id="loss" min="0" max="40" value="6">
+        </div>
+        <div class="ctl">
+          <label for="nodes">Nodes held <b id="nodesv">6</b></label>
+          <input type="range" id="nodes" min="1" max="12" value="6">
+        </div>
+        <div class="ctl">
+          <label for="win">Battle success rate <b id="winv">100%</b></label>
+          <input type="range" id="win" min="0" max="100" value="100">
+        </div>
+        <p class="caption" style="font-size:var(--fs-xs)">
+          index = w₁·matTrend + w₂·lossRate + w₃·nodeDelta + w₄·winRate → quantised to 5 bands
+        </p>
+      </div>
+
+      <div class="portrait">
+        <div class="ring"><canvas id="sigil" width="288" height="288" aria-label="Faction status sigil"></canvas></div>
+        <div class="stateName" id="stateName">STABLE</div>
+        <div class="ladder" id="ladder" aria-hidden="true">
+          <span class="rung"></span><span class="rung"></span><span class="rung"></span>
+          <span class="rung"></span><span class="rung"></span>
+        </div>
+        <div class="stateMeta">
+          AXIOM · pressure <span id="idxv">0.72</span><br>posture: ECONOMIC
+        </div>
+      </div>
+    </div>
+
+    <ul class="tight">
+      <li><strong>Five portraits, one-time cost.</strong> Dominant · stable · strained · critical · collapsing, per faction. Ten images total, generated once and committed.</li>
+      <li><strong>The ring and badge carry the live signal</strong> — they update every phase, for free.</li>
+      <li><strong>If you want true generative flavour</strong>, put it off the critical path: one portrait at game end for the after-action report, or on rare events only (command node lost, doctrine adopted), generated async and cached. Never blocking a turn.</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>The prerequisite</h2>
+    <p>
+      None of this is testable until the turn loop closes. <code>/api/game/next-phase</code> has no case for
+      <code>COMBAT</code>, <code>FORTIFY_AXIOM</code> or <code>FORTIFY_GEMQ</code>; a live run dead-ends with
+      <code>400 Invalid game phase</code> at the end of turn 1. Dashboards for a simulation that cannot reach
+      turn 2 are decoration.
+    </p>
+  </section>
+
+</div>
+
+<script>
+  (function () {
+    var BANDS = [
+      { name: 'COLLAPSING', color: '#FF6B1A' },
+      { name: 'CRITICAL',   color: '#FF8A2B' },
+      { name: 'STRAINED',   color: '#FFB000' },
+      { name: 'STABLE',     color: '#39FF14' },
+      { name: 'DOMINANT',   color: '#00FFFF' }
+    ];
+
+    var els = {
+      mat: document.getElementById('mat'),
+      loss: document.getElementById('loss'),
+      nodes: document.getElementById('nodes'),
+      win: document.getElementById('win'),
+      matv: document.getElementById('matv'),
+      lossv: document.getElementById('lossv'),
+      nodesv: document.getElementById('nodesv'),
+      winv: document.getElementById('winv'),
+      name: document.getElementById('stateName'),
+      idxv: document.getElementById('idxv'),
+      ladder: document.getElementById('ladder'),
+      canvas: document.getElementById('sigil')
+    };
+    var ctx = els.canvas.getContext('2d');
+
+    function clamp01(v) { return Math.max(0, Math.min(1, v)); }
+
+    function compute() {
+      var mat = +els.mat.value, loss = +els.loss.value, nodes = +els.nodes.value, win = +els.win.value;
+      // Normalised components, weighted. Deterministic: same state, same band, always.
+      var matTrend  = clamp01((mat + 60) / 120);
+      var lossRate  = 1 - clamp01(loss / 40);
+      var nodeDelta = clamp01((nodes - 1) / 11);
+      var winRate   = clamp01(win / 100);
+      return clamp01(0.34 * matTrend + 0.26 * lossRate + 0.22 * nodeDelta + 0.18 * winRate);
+    }
+
+    function draw(idx, color) {
+      var W = els.canvas.width, C = W / 2, R = W * 0.40;
+      ctx.clearRect(0, 0, W, W);
+
+      // track
+      ctx.beginPath(); ctx.arc(C, C, R, 0, Math.PI * 2);
+      ctx.strokeStyle = '#24313D'; ctx.lineWidth = W * 0.045; ctx.stroke();
+
+      // pressure arc
+      ctx.beginPath();
+      ctx.arc(C, C, R, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * idx);
+      ctx.strokeStyle = color; ctx.lineWidth = W * 0.045; ctx.lineCap = 'butt'; ctx.stroke();
+
+      // placeholder portrait: a faceted sigil whose facet count tracks the band,
+      // standing in for the pre-rendered artwork.
+      var facets = 3 + Math.round(idx * 5);
+      ctx.beginPath();
+      for (var i = 0; i < facets; i++) {
+        var a = -Math.PI / 2 + (Math.PI * 2 * i) / facets;
+        var rr = R * (0.34 + 0.30 * idx);
+        var x = C + Math.cos(a) * rr, y = C + Math.sin(a) * rr;
+        if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      }
+      ctx.closePath();
+      ctx.strokeStyle = color; ctx.lineWidth = W * 0.012; ctx.stroke();
+      ctx.fillStyle = color.replace(')', '') === color ? color + '22' : color;
+      ctx.globalAlpha = 0.13; ctx.fill(); ctx.globalAlpha = 1;
+
+      ctx.beginPath(); ctx.arc(C, C, R * 0.075, 0, Math.PI * 2);
+      ctx.fillStyle = color; ctx.fill();
+    }
+
+    function render() {
+      var idx = compute();
+      var band = Math.min(4, Math.floor(idx * 5));
+      var b = BANDS[band];
+
+      els.matv.textContent = (+els.mat.value > 0 ? '+' : '') + els.mat.value;
+      els.lossv.textContent = els.loss.value;
+      els.nodesv.textContent = els.nodes.value;
+      els.winv.textContent = els.win.value + '%';
+      els.idxv.textContent = idx.toFixed(2);
+      els.name.textContent = b.name;
+      els.name.style.color = b.color;
+
+      var rungs = els.ladder.children;
+      for (var i = 0; i < rungs.length; i++) {
+        rungs[i].style.background = i <= band ? b.color : '#24313D';
+      }
+      draw(idx, b.color);
+    }
+
+    ['mat', 'loss', 'nodes', 'win'].forEach(function (k) {
+      els[k].addEventListener('input', render);
+    });
+    render();
+  })();
+</script>
